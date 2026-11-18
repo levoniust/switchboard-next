@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/alert_service.dart';
 import 'core/api.dart';
 import 'core/crash_log.dart';
+import 'core/semantics_probe.dart';
 import 'core/desktop.dart';
 import 'core/hub.dart';
 import 'core/platform.dart';
@@ -33,6 +35,7 @@ Future<void> main() async {
   if (isDesktop) unawaited(Desktop.instance.init());
   if (hub.paired) unawaited(AlertService.start()); // Android: alerts while the app is closed
   runApp(const SwitchboardApp());
+  if (kDebugMode && const bool.fromEnvironment('SEMANTICS_PROBE')) SemanticsProbe.start(); // diagnosis only
   // The last run crashed (Windows writes a report): say so once, after the app is on screen.
   unawaited(CrashLog.takeNewCrash().then((report) {
     if (report != null) {
@@ -268,7 +271,16 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final skin = settings.skin;
-    final pages = [const SessionsScreen(), const AlertsScreen(), const VigilScreen(), const SettingsScreen()];
+    // Settings is built only while it is the open tab (2026-11-17, Windows crash): a Slider always shows its
+    // value-indicator OverlayPortal, and from a hidden IndexedStack page that overlay has no parent in the
+    // accessibility traversal tree. The Windows engine then rejects every accessibility update and later crashes
+    // (AccessibilityBridge::CreateRemoveReparentedNodesUpdate). Settings keeps no state worth preserving.
+    final pages = [
+      const SessionsScreen(),
+      const AlertsScreen(),
+      const VigilScreen(),
+      tab == 3 ? const SettingsScreen() : const SizedBox.shrink(),
+    ];
     return ListenableBuilder(
       listenable: hub,
       builder: (context, _) => Scaffold(
@@ -277,14 +289,17 @@ class _HomeScreenState extends State<HomeScreen> {
           selectedIndex: tab,
           onDestinationSelected: (i) => setState(() => tab = i),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          // tooltip: '' = no tooltip. The labels are always shown, and a tab tooltip's overlay hangs off a merged
+          // node, which leaves it without an accessibility parent (same Windows engine crash as above).
           destinations: [
-            NavigationDestination(icon: const Icon(Icons.terminal), label: skin.head('Chats')),
+            NavigationDestination(icon: const Icon(Icons.terminal), label: skin.head('Chats'), tooltip: ''),
             NavigationDestination(
               icon: Badge(isLabelVisible: hub.openCount > 0, label: Text('${hub.openCount}'), child: const Icon(Icons.notifications_outlined)),
               label: skin.head('Alerts'),
+              tooltip: '',
             ),
-            NavigationDestination(icon: const Icon(Icons.radar), label: skin.head('Vigil')),
-            NavigationDestination(icon: const Icon(Icons.tune), label: skin.head('Settings')),
+            NavigationDestination(icon: const Icon(Icons.radar), label: skin.head('Vigil'), tooltip: ''),
+            NavigationDestination(icon: const Icon(Icons.tune), label: skin.head('Settings'), tooltip: ''),
           ],
         ),
       ),
