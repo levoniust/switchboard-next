@@ -377,7 +377,8 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
                 for (final l in node.launchers)
                   ChoiceChip(
                     avatar: Icon(launcherIcon(l.icon), size: 18),
-                    label: Text(l.label),
+                    label: Text(l.model == null ? l.label : '${l.label} · ${l.model}'),
+                    tooltip: l.local == false ? 'Cloud model' : (l.local == true ? 'Local model' : null),
                     selected: kind == l.kind,
                     onSelected: (_) => setState(() => kind = l.kind),
                   ),

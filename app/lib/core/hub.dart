@@ -49,7 +49,12 @@ class Launcher {
   final String kind, label, name, icon;
   final bool claude;
   final int accent;
-  const Launcher(this.kind, this.label, this.name, {this.claude = true, this.accent = 1, this.icon = 'chip'});
+
+  /// The model it uses and whether that runs at home (Goblin 0.2.1+; null = not said).
+  final String? model;
+  final bool? local;
+  const Launcher(this.kind, this.label, this.name,
+      {this.claude = true, this.accent = 1, this.icon = 'chip', this.model, this.local});
 
   Launcher.fromJson(Map<String, dynamic> j)
       : kind = j['kind'] as String,
@@ -57,13 +62,30 @@ class Launcher {
         name = j['name'] as String? ?? j['kind'] as String,
         claude = j['claude'] as bool? ?? j['kind'] != 'shell',
         accent = (j['accent'] as num?)?.toInt() == 2 ? 2 : 1,
-        icon = j['icon'] as String? ?? 'chip';
+        icon = j['icon'] as String? ?? 'chip',
+        model = j['model'] as String?,
+        local = j['local'] as bool?;
 
   static const defaults = [
     Launcher('claude', 'Claude', 'claude', icon: 'cloud'),
     Launcher('pi', 'Pi', 'pi', claude: false, accent: 2),
     Launcher('shell', 'Shell', 'shell', claude: false, icon: 'terminal'),
   ];
+}
+
+/// A model server on a computer (Goblin feature `models`): what it serves and whether it is loaded.
+class ModelServerInfo {
+  final String name, url, kind;
+  final bool up;
+  final List<(String id, String state, int ctx)> models;
+  ModelServerInfo.fromJson(Map<String, dynamic> j)
+      : name = j['name'] as String? ?? '',
+        url = j['url'] as String? ?? '',
+        kind = j['kind'] as String? ?? '',
+        up = j['up'] as bool? ?? false,
+        models = ((j['models'] as List?) ?? const [])
+            .map((m) => ((m as Map)['id'] as String? ?? '', m['state'] as String? ?? '', (m['ctx'] as num?)?.toInt() ?? 0))
+            .toList();
 }
 
 /// The last [NodeLink] created: lets a [Session] without a machine (tests) still find launchers.
@@ -178,6 +200,7 @@ class NodeLink extends ChangeNotifier {
   List<Session> sessions = [];
   List<Alert> alerts = [];
   List<ResumeItem> resumable = [];
+  List<ModelServerInfo> models = [];
   LinkState link = LinkState.offline;
   bool fromCache = false; // sessions shown are the offline copy
   String? error;
@@ -333,6 +356,12 @@ class NodeLink extends ChangeNotifier {
       ..sort((a, b) => a.index.compareTo(b.index));
     fromCache = false;
     Cache.saveSessions(id, s).ignore();
+    if (has('models')) {
+      try {
+        final m = await api!.get('/api/models') as List;
+        models = m.map((j) => ModelServerInfo.fromJson((j as Map).cast<String, dynamic>())).toList();
+      } catch (_) {}
+    }
     if (has('alerts')) {
       try {
         final a = await api!.get('/api/alerts') as List;

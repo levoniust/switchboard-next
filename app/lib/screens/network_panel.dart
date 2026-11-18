@@ -119,6 +119,12 @@ class _HostTile extends StatelessWidget {
         ),
         if ((n?.version ?? '').isNotEmpty) Text('Goblin ${n!.version}', style: TextStyle(color: skin.dim, fontSize: 12)),
         if (n?.updateNote != null) Text(n!.updateNote!, style: TextStyle(color: skin.danger, fontSize: 12)),
+        for (final m in n?.models ?? const <ModelServerInfo>[])
+          for (final x in m.models)
+            Text(
+              '${m.up ? '●' : '○'} ${x.$1}${x.$2.isNotEmpty ? ' · ${x.$2}' : ''}${x.$3 > 0 ? ' · ${x.$3 ~/ 1024}K' : ''}',
+              style: TextStyle(color: m.up && (x.$2 == 'loaded' || x.$2.isEmpty) ? skin.ok : skin.dim, fontSize: 12),
+            ),
       ]),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(tooltip: 'Reconnect', icon: const Icon(Icons.refresh), onPressed: n?.connect),

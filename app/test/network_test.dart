@@ -131,4 +131,14 @@ void main() {
     expect(Api.uploadPath(r'C:\x\pic.png'), '/api/upload?name=pic.png');
     expect(Api.uploadPath(''), '/api/upload?name=upload');
   });
+
+  test('launchers say their model and whether it is local; model servers parse', () {
+    final l = Launcher.fromJson({'kind': 'kilo', 'label': 'Kilo', 'model': 'qwen3.8-flash-next', 'local': true});
+    expect((l.model, l.local), ('qwen3.8-flash-next', true));
+    expect(Launcher.fromJson({'kind': 'x'}).local, isNull);
+    final m = ModelServerInfo.fromJson({'name': 'mirai', 'up': true, 'kind': 'llama.cpp', 'models': [
+      {'id': 'mirai-s-27b', 'state': 'loaded', 'ctx': 114688}
+    ]});
+    expect(m.models.single, ('mirai-s-27b', 'loaded', 114688));
+  });
 }
