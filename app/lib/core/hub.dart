@@ -13,6 +13,9 @@ import 'network.dart';
 class Session {
   final String id, name, pane, cwd, kind, status, last;
   final String? model;
+
+  /// The chat that started this one (`host-id/pane`), e.g. the orchestrator's workers (Goblin 0.2.1+).
+  final String? by;
   final Alert? pending;
   final int index;
 
@@ -29,6 +32,7 @@ class Session {
         status = j['status'] as String? ?? 'idle',
         last = j['last'] as String? ?? '',
         model = j['model'] as String?,
+        by = j['by'] as String?,
         pending = j['pending'] == null ? null : Alert.fromJson(j['pending'] as Map<String, dynamic>, node);
 
   String get shortCwd {
@@ -53,8 +57,11 @@ class Launcher {
   /// The model it uses and whether that runs at home (Goblin 0.2.1+; null = not said).
   final String? model;
   final bool? local;
+
+  /// This launcher runs the network's orchestrator (the pinned "Goblin" chat).
+  final bool orchestrator;
   const Launcher(this.kind, this.label, this.name,
-      {this.claude = true, this.accent = 1, this.icon = 'chip', this.model, this.local});
+      {this.claude = true, this.accent = 1, this.icon = 'chip', this.model, this.local, this.orchestrator = false});
 
   Launcher.fromJson(Map<String, dynamic> j)
       : kind = j['kind'] as String,
@@ -64,7 +71,8 @@ class Launcher {
         accent = (j['accent'] as num?)?.toInt() == 2 ? 2 : 1,
         icon = j['icon'] as String? ?? 'chip',
         model = j['model'] as String?,
-        local = j['local'] as bool?;
+        local = j['local'] as bool?,
+        orchestrator = j['orchestrator'] as bool? ?? false;
 
   static const defaults = [
     Launcher('claude', 'Claude', 'claude', icon: 'cloud'),
@@ -790,6 +798,48 @@ class Fleet extends ChangeNotifier {
   }
 
   Session? get focused => _focus;
+
+  /// Where the orchestrator lives: the first online computer with an orchestrator launcher (null = none).
+  (NodeLink, Launcher)? get orchestrator {
+    for (final n in nodes) {
+      if (n.link != LinkState.online) continue;
+      for (final l in n.launchers) {
+        if (l.orchestrator) return (n, l);
+      }
+    }
+    return null;
+  }
+
+  /// The running orchestrator chat, if any.
+  Session? get orchestratorChat {
+    final o = orchestrator;
+    if (o == null) return null;
+    for (final s in o.$1.sessions) {
+      if (s.kind == o.$2.kind) return s;
+    }
+    return null;
+  }
+
+  /// Chats the orchestrator started (its workers), on every computer.
+  List<Session> workersOf(Session orch) {
+    final tag = '${orch.node?.id}/${orch.pane}';
+    return [for (final s in sessions) if (s.by == tag) s];
+  }
+
+  /// Opens the orchestrator chat, starting it first when it isn't running.
+  Future<Session?> startOrchestrator() async {
+    final o = orchestrator;
+    if (o == null) return null;
+    final (node, l) = o;
+    final id = await node.newSession(l.kind, '', 'Goblin');
+    for (var i = 0; i < 12; i++) {
+      final s = node.sessionById(id);
+      if (s != null) return s;
+      await node.refresh();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+    return null;
+  }
 
   /// The chat a tapped notification points at: right after the app wakes up its list may be stale, so refresh
   /// that computer and try again for a few seconds.

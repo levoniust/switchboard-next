@@ -141,4 +141,27 @@ void main() {
     ]});
     expect(m.models.single, ('mirai-s-27b', 'loaded', 114688));
   });
+
+  test('the orchestrator: found by its launcher flag; its workers are the chats it started', () {
+    final f = Fleet();
+    final n = NodeLink(const Server(name: 'desktop', hosts: ['1.2.3.4:8200'], pin: 'aa', id: 'd'), null, f);
+    f.nodes.add(n);
+    n.link = LinkState.online;
+    n.launchers = [
+      Launcher.fromJson({'kind': 'kilo', 'label': 'Kilo'}),
+      Launcher.fromJson({'kind': 'orchestrator', 'label': 'Orchestrator', 'orchestrator': true, 'model': 'qwen'}),
+    ];
+    expect(f.orchestrator?.$2.kind, 'orchestrator');
+    expect(f.orchestratorChat, isNull);
+    n.sessions = [
+      Session.fromJson({'id': '@1', 'pane': '%1', 'kind': 'orchestrator', 'status': 'working'}, n),
+      Session.fromJson({'id': '@2', 'pane': '%2', 'kind': 'kilo', 'by': 'd/%1', 'status': 'done'}, n),
+      Session.fromJson({'id': '@3', 'pane': '%3', 'kind': 'kilo'}, n),
+    ];
+    final o = f.orchestratorChat!;
+    expect(o.id, '@1');
+    expect(f.workersOf(o).map((s) => s.id), ['@2']);
+    n.link = LinkState.offline;
+    expect(f.orchestrator, isNull);
+  });
 }

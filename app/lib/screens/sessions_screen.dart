@@ -6,6 +6,7 @@ import '../main.dart';
 import '../skins/chrome.dart';
 import '../skins/mascot.dart';
 import '../skins/skins.dart';
+import '../widgets/goblin_card.dart';
 import '../widgets/action_bar.dart';
 import 'network_panel.dart';
 
@@ -60,6 +61,7 @@ class SessionsScreen extends StatelessWidget {
                 state: mood,
                 session: _moodSession(pending, mood),
               ),
+              const GoblinCard(), // the orchestrator, pinned on top (shows nothing when no computer has one)
               if (hub.net.pending.isNotEmpty) const PendingCard(),
               for (final n in hub.nodes)
                 if (n.resumable.isNotEmpty && n.link == LinkState.online) _ResumeCard(node: n, skin: skin),
