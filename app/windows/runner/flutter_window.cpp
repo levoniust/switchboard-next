@@ -5,7 +5,61 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 
+#include "crash_log.h"
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+// Switchboard: true while the user drags the window or its edge (window events then go to memory only).
+bool g_in_size_move = false;
+
+const char* SizeKind(WPARAM w) {
+  switch (w) {
+    case SIZE_MAXIMIZED: return "maximized";
+    case SIZE_MINIMIZED: return "minimized";
+    case SIZE_RESTORED: return "normal";
+    default: return "other";
+  }
+}
+
+// Window events for the crash log, recorded BEFORE the engine sees the message (so the last line of a crash
+// report shows what the window was doing).
+void RecordWindowEvent(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+  switch (message) {
+    case WM_SIZE:
+      if (g_in_size_move)
+        crash_log::Crumb("window size %dx%d (%s, dragging)", LOWORD(lparam), HIWORD(lparam), SizeKind(wparam));
+      else
+        crash_log::Note("window size %dx%d (%s)", LOWORD(lparam), HIWORD(lparam), SizeKind(wparam));
+      break;
+    case WM_SYSCOMMAND:
+      switch (wparam & 0xFFF0) {
+        case SC_MAXIMIZE: crash_log::Note("window maximize requested"); break;
+        case SC_RESTORE: crash_log::Note("window restore requested"); break;
+        case SC_MINIMIZE: crash_log::Note("window minimize requested"); break;
+      }
+      break;
+    case WM_ENTERSIZEMOVE:
+      g_in_size_move = true;
+      crash_log::Note("window drag/resize started");
+      break;
+    case WM_EXITSIZEMOVE: {
+      g_in_size_move = false;
+      RECT r;
+      GetClientRect(hwnd, &r);
+      crash_log::Note("window drag/resize ended at %ldx%ld", r.right - r.left, r.bottom - r.top);
+      break;
+    }
+    case WM_DPICHANGED:
+      crash_log::Note("window DPI changed to %d", HIWORD(wparam));
+      break;
+    case WM_DISPLAYCHANGE:
+      crash_log::Note("display changed to %dx%d", LOWORD(lparam), HIWORD(lparam));
+      break;
+  }
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,12 +79,17 @@ bool FlutterWindow::OnCreate() {
       frame.right - frame.left, frame.bottom - frame.top, project_);
   // Ensure that basic setup of the controller was successful.
   if (!flutter_controller_->engine() || !flutter_controller_->view()) {
+    crash_log::Note("error  Flutter engine failed to start (engine=%p view=%p)",
+                    static_cast<void*>(flutter_controller_->engine()),
+                    static_cast<void*>(flutter_controller_->view()));
     return false;
   }
+  crash_log::Note("engine started, view %ldx%ld", frame.right - frame.left, frame.bottom - frame.top);
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
-  // Switchboard: "raise" brings the window to the front (clicking an alert toast)
+  // Switchboard: "raise" brings the window to the front (clicking an alert toast); "log" adds a Dart line
+  // (errors, see lib/core/crash_log.dart) to switchboard.log and the crash report's event list
   window_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "switchboard/window",
       &flutter::StandardMethodCodec::GetInstance());
@@ -41,12 +100,17 @@ bool FlutterWindow::OnCreate() {
           if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
           SetForegroundWindow(hwnd);
           result->Success();
+        } else if (call.method_name() == "log") {
+          if (const auto* text = std::get_if<std::string>(call.arguments()))
+            crash_log::Note("dart   %s", text->c_str());
+          result->Success();
         } else {
           result->NotImplemented();
         }
       });
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
+    crash_log::Note("first frame drawn, window shown");
     this->Show();
   });
 
@@ -71,6 +135,8 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  RecordWindowEvent(hwnd, message, wparam, lparam);
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

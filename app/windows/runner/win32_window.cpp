@@ -3,6 +3,7 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include "crash_log.h"
 #include "resource.h"
 
 namespace {
@@ -201,8 +202,12 @@ Win32Window::MessageHandler(HWND hwnd,
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
         // Size and position the child window.
+        // Switchboard: the engine resizes its drawing surface inside this call; the crash report shows a
+        // "->" line without its "done" when it dies in there.
+        crash_log::Crumb("engine view resize -> %ldx%ld", rect.right - rect.left, rect.bottom - rect.top);
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                    rect.bottom - rect.top, TRUE);
+        crash_log::Crumb("engine view resize done");
       }
       return 0;
     }

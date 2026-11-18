@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'core/alert_service.dart';
 import 'core/api.dart';
+import 'core/crash_log.dart';
 import 'core/desktop.dart';
 import 'core/hub.dart';
 import 'core/platform.dart';
@@ -25,12 +26,20 @@ final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await CrashLog.init(); // first, so errors while loading are recorded too (Settings → Diagnostics)
   await settings.load();
   await hub.load();
   unawaited(hub.start());
   if (isDesktop) unawaited(Desktop.instance.init());
   if (hub.paired) unawaited(AlertService.start()); // Android: alerts while the app is closed
   runApp(const SwitchboardApp());
+  // The last run crashed (Windows writes a report): say so once, after the app is on screen.
+  unawaited(CrashLog.takeNewCrash().then((report) {
+    if (report != null) {
+      Future.delayed(const Duration(seconds: 2),
+          () => toast('Switchboard closed unexpectedly last time. The crash report is in Settings → Diagnostics.'));
+    }
+  }));
 }
 
 void toast(String msg) => messengerKey.currentState

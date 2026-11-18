@@ -1,6 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
+import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/crash_log.dart';
 import '../core/platform.dart';
 import '../main.dart';
 import '../skins/chrome.dart';
@@ -98,6 +103,8 @@ class SettingsScreen extends StatelessWidget {
               style: TextStyle(color: skin.dim, fontSize: 13),
             ),
           ),
+          _section(skin, 'Diagnostics'),
+          _DiagnosticsPanel(skin: skin),
           _section(skin, 'About'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -119,6 +126,60 @@ class SettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
         child: Text(skin.head(t), style: TextStyle(color: skin.accent, fontWeight: FontWeight.w700, letterSpacing: 1, fontSize: 13)),
       );
+}
+
+/// Where errors and crashes are recorded (lib/core/crash_log.dart), the newest crash report, and a way to get at
+/// them: open the folder on a computer, copy the error log on a phone.
+class _DiagnosticsPanel extends StatelessWidget {
+  final Skin skin;
+  const _DiagnosticsPanel({required this.skin});
+
+  @override
+  Widget build(BuildContext context) {
+    final dir = CrashLog.dir;
+    if (dir == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Text('Error log is not available on this device.', style: TextStyle(color: skin.dim, fontSize: 13)),
+      );
+    }
+    final reports = CrashLog.crashReports();
+    final last = reports.isEmpty ? null : reports.first;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SelectableText(
+          'Errors and crashes are recorded on this device only, in\n${dir.path}\n'
+          '${last == null ? 'No crash recorded.' : 'Last crash: ${_when(last)} (${reports.length} report${reports.length == 1 ? '' : 's'} kept)'}',
+          style: TextStyle(color: skin.dim, fontSize: 13),
+        ),
+      ),
+      if (isDesktop)
+        ListTile(
+          leading: Icon(Icons.folder_open, color: skin.accent),
+          title: Text('Open log folder', style: TextStyle(color: skin.fg)),
+          onTap: () => launchUrl(Uri.directory(dir.path)).then((ok) {
+            if (!ok) toast('Could not open ${dir.path}');
+          }),
+        )
+      else
+        ListTile(
+          leading: Icon(Icons.copy, color: skin.accent),
+          title: Text('Copy error log', style: TextStyle(color: skin.fg)),
+          onTap: () {
+            final text = CrashLog.tail();
+            Clipboard.setData(ClipboardData(text: text));
+            toast(text.isEmpty ? 'The error log is empty.' : 'Error log copied.');
+          },
+        ),
+    ]);
+  }
+
+  /// "2026-11-17 21:04:05" from crash-20261117-210405.txt
+  static String _when(File f) {
+    final m = RegExp(r'crash-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})').firstMatch(f.uri.pathSegments.last);
+    return m == null ? f.uri.pathSegments.last : '${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}';
+  }
 }
 
 void _openGallery(BuildContext context, Skin s) =>
