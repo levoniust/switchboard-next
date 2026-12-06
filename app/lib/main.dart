@@ -253,10 +253,13 @@ class _HomeScreenState extends State<HomeScreen> {
         behavior: SnackBarBehavior.floating,
         duration: Duration(seconds: a.needsAnswer ? 10 : 4),
         content: Text('$who: ${a.title}${a.body.isNotEmpty ? ' — ${a.body}' : ''}', maxLines: 3, overflow: TextOverflow.ellipsis),
-        action: SnackBarAction(label: 'OPEN', onPressed: () {
-          final s = hub.sessionFor(a);
-          if (s != null) openTerminal(s);
-        }),
+        // a notice without a chat (Goblin 0.5.0 "Claude: usage limit ...") has nothing to open
+        action: (a.pane ?? '').isEmpty
+            ? null
+            : SnackBarAction(label: 'OPEN', onPressed: () {
+                final s = hub.sessionFor(a);
+                if (s != null) openTerminal(s);
+              }),
       ));
       if (settings.haptics) HapticFeedback.mediumImpact();
     });
