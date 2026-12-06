@@ -317,7 +317,7 @@ class NewSessionSheet extends StatefulWidget {
 class _NewSessionSheetState extends State<NewSessionSheet> {
   // the machine: the first one that is online (the user can switch when several are paired)
   late NodeLink node = hub.nodes.firstWhere((n) => n.link == LinkState.online, orElse: () => hub.nodes.first);
-  late String kind = node.launchers.first.kind;
+  late String kind = _firstUsable(node);
   String? path;
   List<Map<String, dynamic>> items = [];
   List<String> roots = [];
@@ -376,7 +376,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
                           : (_) {
                               setState(() {
                                 node = n;
-                                kind = n.launchers.first.kind;
+                                kind = _firstUsable(n);
                                 path = null;
                                 items = [];
                               });
@@ -459,3 +459,6 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
     );
   }
 }
+
+/// The launcher the new-chat sheet starts with: the first one whose account works (Goblin 0.5.0 health).
+String _firstUsable(NodeLink n) => n.launchers.firstWhere((l) => !l.unavailable, orElse: () => n.launchers.first).kind;
