@@ -47,6 +47,47 @@ class Session {
   String get key => '${node?.id ?? ''}|$id';
 }
 
+/// Why a launcher's account can't be used (Goblin 0.5.0): state limited | login | billing | error.
+class LauncherHealth {
+  final String state, detail;
+  final DateTime? until;
+  const LauncherHealth(this.state, this.detail, this.until);
+
+  LauncherHealth.fromJson(Map<String, dynamic> j)
+      : state = j['state'] as String? ?? '',
+        detail = j['detail'] as String? ?? '',
+        until = DateTime.tryParse(j['until'] as String? ?? '')?.toLocal();
+
+  /// A usage limit / API errors whose time has come: usable again.
+  bool get over => (state == 'limited' || state == 'error') && until != null && DateTime.now().isAfter(until!);
+
+  /// "usage limit until 3:00 PM", "needs login", "needs payment".
+  String get summary {
+    String when() {
+      final u = until;
+      if (u == null) return '';
+      final h = u.hour % 12 == 0 ? 12 : u.hour % 12;
+      final t = '$h:${u.minute.toString().padLeft(2, '0')} ${u.hour < 12 ? 'AM' : 'PM'}';
+      final today = DateTime.now();
+      if (u.year == today.year && u.month == today.month && u.day == today.day) return ' until $t';
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      return ' until ${days[u.weekday - 1]} $t';
+    }
+
+    switch (state) {
+      case 'limited':
+        return 'usage limit${when()}';
+      case 'login':
+        return 'needs login';
+      case 'billing':
+        return 'needs payment';
+      case 'error':
+        return 'API errors${when()}';
+    }
+    return state;
+  }
+}
+
 /// One entry of the bridge's "new chat" menu (GET /api/info "launchers"). The bridge owner names them
 /// (config.json "launchers"); older bridges send none, so the app falls back to [Launcher.defaults].
 class Launcher {
@@ -60,8 +101,14 @@ class Launcher {
 
   /// This launcher runs the network's orchestrator (the pinned "Goblin" chat).
   final bool orchestrator;
+
+  /// Its account can't be used right now (Goblin 0.5.0 "health": usage limit, login, payment); null = fine.
+  final LauncherHealth? health;
   const Launcher(this.kind, this.label, this.name,
-      {this.claude = true, this.accent = 1, this.icon = 'chip', this.model, this.local, this.orchestrator = false});
+      {this.claude = true, this.accent = 1, this.icon = 'chip', this.model, this.local, this.orchestrator = false, this.health});
+
+  /// Unavailable right now (a limit past its reset time counts as available again).
+  bool get unavailable => health != null && !health!.over;
 
   Launcher.fromJson(Map<String, dynamic> j)
       : kind = j['kind'] as String,
@@ -72,7 +119,8 @@ class Launcher {
         icon = j['icon'] as String? ?? 'chip',
         model = j['model'] as String?,
         local = j['local'] as bool?,
-        orchestrator = j['orchestrator'] as bool? ?? false;
+        orchestrator = j['orchestrator'] as bool? ?? false,
+        health = j['health'] is Map ? LauncherHealth.fromJson((j['health'] as Map).cast<String, dynamic>()) : null;
 
   static const defaults = [
     Launcher('claude', 'Claude', 'claude', icon: 'cloud'),

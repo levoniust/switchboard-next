@@ -61,6 +61,20 @@ class SessionsScreen extends StatelessWidget {
                 session: _moodSession(pending, mood),
               ),
               if (hub.net.pending.isNotEmpty) const PendingCard(),
+              // Goblin 0.5.0: a computer's Claude account can't be used right now (usage limit, login, payment)
+              for (final n in hub.nodes)
+                for (final l in n.launchers.where((l) => l.unavailable).take(1))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                    child: Row(children: [
+                      Icon(Icons.block, size: 16, color: skin.danger),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text('${l.label} on ${n.name}: ${l.health!.summary}',
+                            style: TextStyle(color: skin.danger, fontSize: 13)),
+                      ),
+                    ]),
+                  ),
               for (final n in hub.nodes)
                 if (n.resumable.isNotEmpty && n.link == LinkState.online) _ResumeCard(node: n, skin: skin),
               if (hub.sessions.isEmpty)
@@ -376,9 +390,15 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
               child: Wrap(spacing: 8, runSpacing: 6, children: [
                 for (final l in node.launchers)
                   ChoiceChip(
-                    avatar: Icon(launcherIcon(l.icon), size: 18),
-                    label: Text(l.model == null ? l.label : '${l.label} · ${l.model}'),
-                    tooltip: l.local == false ? 'Cloud model' : (l.local == true ? 'Local model' : null),
+                    avatar: Icon(l.unavailable ? Icons.block : launcherIcon(l.icon), size: 18),
+                    // still selectable: you may want to start it to log in again
+                    label: Text(l.unavailable
+                        ? '${l.label} · ${l.health!.summary}'
+                        : (l.model == null ? l.label : '${l.label} · ${l.model}')),
+                    labelStyle: l.unavailable ? TextStyle(color: skin.dim) : null,
+                    tooltip: l.unavailable
+                        ? l.health!.detail
+                        : (l.local == false ? 'Cloud model' : (l.local == true ? 'Local model' : null)),
                     selected: kind == l.kind,
                     onSelected: (_) => setState(() => kind = l.kind),
                   ),

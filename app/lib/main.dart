@@ -114,7 +114,7 @@ class _SwitchboardAppState extends State<SwitchboardApp> {
       // a tapped chat alert opens that chat ("node|pane")
       _toastSub = AlertService.taps.stream.listen((payload) async {
         final p = payload.split('|');
-        if (p.length != 2) return;
+        if (p.length != 2 || p[1].isEmpty) return; // a notice that belongs to no chat (e.g. "Claude: usage limit")
         final sess = await hub.findSession(p[1], p[0]);
         if (sess != null) {
           openTerminal(sess);
