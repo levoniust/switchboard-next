@@ -256,7 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // a notice without a chat (Goblin 0.5.0 "Claude: usage limit ...") has nothing to open
         action: (a.pane ?? '').isEmpty
             ? null
-            : SnackBarAction(label: a.needsAnswer ? 'ANSWER' : 'OPEN', onPressed: () {
+            : SnackBarAction(label: a.needsAnswer ? 'ANSWER' : 'OPEN', textColor: settings.skin.accent, onPressed: () {
                 final s = hub.sessionFor(a);
                 if (s != null) openTerminal(s);
               }),
