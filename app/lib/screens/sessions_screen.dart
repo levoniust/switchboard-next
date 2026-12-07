@@ -242,7 +242,7 @@ class _SessionCard extends StatelessWidget {
           ),
         if (s.pending != null) ...[
           const SizedBox(height: 8),
-          ActionBar(alert: s.pending!, skin: skin, compact: true),
+          ActionBar(key: ValueKey(s.pending!.id), alert: s.pending!, skin: skin, compact: true, onOpen: () => openTerminal(s)),
         ],
       ]),
     );

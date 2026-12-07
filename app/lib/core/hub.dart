@@ -152,6 +152,36 @@ class AlertOption {
   AlertOption(this.key, this.label, [this.detail = '']);
 }
 
+/// One question of a question dialog (Goblin 0.6.0 `questions`): every choice, one or several picks, and whether a
+/// typed answer is possible.
+class AskQuestion {
+  final String header, question;
+  final List<AlertOption> options;
+  final bool multi, other;
+  AskQuestion(this.question, this.options, {this.header = '', this.multi = false, this.other = false});
+
+  AskQuestion.fromJson(Map<String, dynamic> j)
+      : header = j['header'] as String? ?? '',
+        question = j['question'] as String? ?? '',
+        multi = j['multi'] as bool? ?? false,
+        other = j['other'] as bool? ?? false,
+        options = ((j['options'] as List?) ?? const [])
+            .map((o) => AlertOption('${o['key']}', '${o['label']}', '${o['detail'] ?? ''}'))
+            .toList();
+}
+
+/// The answer to one question: picked options (1-based) and/or a typed answer.
+class QAnswer {
+  final Set<int> pick;
+  String text;
+  QAnswer([Set<int>? pick, this.text = '']) : pick = pick ?? <int>{};
+  bool get given => pick.isNotEmpty || text.trim().isNotEmpty;
+  Map<String, dynamic> toJson() => {
+        if (pick.isNotEmpty) 'pick': (pick.toList()..sort()),
+        if (text.trim().isNotEmpty) 'text': text.trim(),
+      };
+}
+
 class Alert {
   final int id;
   final double ts;
@@ -160,6 +190,9 @@ class Alert {
   final String? answered;
   final List<AlertOption> options;
   final List<AlertOption> screenOptions;
+
+  /// Every question of the dialog (Goblin 0.6.0; empty from older hosts or when nothing could be read).
+  final List<AskQuestion> questions;
   final NodeLink? node;
 
   Alert.fromJson(Map<String, dynamic> j, [this.node])
@@ -179,6 +212,9 @@ class Alert {
             .toList(),
         screenOptions = ((j['screen_options'] as List?) ?? [])
             .map((o) => AlertOption('${o['key']}', '${o['label']}'))
+            .toList(),
+        questions = ((j['questions'] as List?) ?? const [])
+            .map((q) => AskQuestion.fromJson((q as Map).cast<String, dynamic>()))
             .toList();
 
   bool get needsAnswer => state == 'open' && (type == 'permission' || type == 'question');
@@ -506,6 +542,13 @@ class NodeLink extends ChangeNotifier {
 
   Future<String> answer(int id, String key) async {
     final r = await api!.post('/api/alerts/$id/answer', {'key': key}) as Map;
+    await refresh();
+    return '${r['answered']}';
+  }
+
+  /// Answers every question of a dialog at once (Goblin 0.6.0 `questions`); returns what was answered.
+  Future<String> answerAll(int id, List<QAnswer> answers) async {
+    final r = await api!.post('/api/alerts/$id/answer', {'answers': [for (final a in answers) a.toJson()]}) as Map;
     await refresh();
     return '${r['answered']}';
   }
@@ -925,6 +968,8 @@ class Fleet extends ChangeNotifier {
   Session? sessionFor(Alert a) => a.node?.sessionByPane(a.pane) ?? sessionByPane(a.pane);
 
   Future<String> answer(Alert a, String key) => (a.node ?? nodes.first).answer(a.id, key);
+
+  Future<String> answerAll(Alert a, List<QAnswer> answers) => (a.node ?? nodes.first).answerAll(a.id, answers);
 
   @override
   void dispose() {

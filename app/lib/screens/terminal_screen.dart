@@ -536,18 +536,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
                       ),
                     ),
                   ),
-                if (s?.pending != null)
-                  Container(
-                    color: skin.surface,
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (skin.miko != null) MikoBanner(skin: skin, settings: settings, state: s!.pending!.type, session: s.name),
-                        ActionBar(alert: s!.pending!, skin: skin),
-                      ],
-                    ),
-                  ),
+                if (s?.pending != null) _questionArea(skin, s!),
                 if (_reader && _alt && s?.kind == 'shell') // Claude Code itself draws on the alternate screen
                   Material(
                     color: skin.surface,
@@ -567,6 +556,52 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
           ),
         );
       },
+    );
+  }
+
+  /// The open question or permission prompt above the chat: every question and choice, scrollable (at most a bit more
+  /// than half the screen, so the chat stays visible), and it can be folded away to read the chat first.
+  bool _questionHidden = false;
+  int? _questionId;
+
+  Widget _questionArea(Skin skin, Session s) {
+    final a = s.pending!;
+    if (_questionId != a.id) {
+      _questionId = a.id;
+      _questionHidden = false; // a new question always shows
+    }
+    final maxH = MediaQuery.of(context).size.height * 0.58;
+    return Material(
+      color: skin.surface,
+      elevation: 3,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: () => setState(() => _questionHidden = !_questionHidden),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 8, 0),
+            child: Row(children: [
+              Text(a.type == 'question' ? 'QUESTION FOR YOU' : 'PERMISSION',
+                  style: TextStyle(color: skin.accent2, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+              const Spacer(),
+              Text(_questionHidden ? 'show' : 'hide', style: TextStyle(color: skin.dim, fontSize: 12)),
+              Icon(_questionHidden ? Icons.expand_more : Icons.expand_less, size: 18, color: skin.dim),
+            ]),
+          ),
+        ),
+        if (!_questionHidden)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxH),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (skin.miko != null) MikoBanner(skin: skin, settings: settings, state: a.type, session: s.name),
+                ActionBar(key: ValueKey(a.id), alert: a, skin: skin),
+              ]),
+            ),
+          )
+        else
+          const SizedBox(height: 6),
+      ]),
     );
   }
 

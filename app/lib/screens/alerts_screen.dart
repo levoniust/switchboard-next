@@ -35,7 +35,10 @@ class AlertsScreen extends StatelessWidget {
                     ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         _meta(a, skin),
                         const SizedBox(height: 6),
-                        ActionBar(alert: a, skin: skin, compact: true),
+                        ActionBar(key: ValueKey(a.id), alert: a, skin: skin, compact: true, onOpen: () {
+                          final s = hub.sessionFor(a);
+                          if (s != null) openTerminal(s);
+                        }),
                       ])
                     : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         _meta(a, skin),
