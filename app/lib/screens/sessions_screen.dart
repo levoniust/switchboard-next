@@ -224,7 +224,7 @@ class _SessionCard extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(skin.head(s.name), overflow: TextOverflow.ellipsis,
+            child: Text(skin.head(s.name), maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: skin.fg, fontFamily: skin.headFont)),
           ),
           if (s.status == 'working')
@@ -268,18 +268,23 @@ class _SessionCard extends StatelessWidget {
       toast('Copied ${s.cwd}');
     } else if (choice == 'rename') {
       final ctrl = TextEditingController(text: s.name);
+      final selfNames = s.node!.has('names') && s.kind != 'shell';
       final name = await showDialog<String>(
         context: context,
         builder: (_) => AlertDialog(
           title: const Text('Rename chat'),
-          content: TextField(controller: ctrl, autofocus: true),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            decoration: InputDecoration(helperText: selfNames ? 'Leave it empty and the chat names itself' : null, helperMaxLines: 2),
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
             FilledButton(onPressed: () => Navigator.pop(context, ctrl.text.trim()), child: const Text('Rename')),
           ],
         ),
       );
-      if (name != null && name.isNotEmpty) await s.node!.rename(s, name);
+      if (name != null && (name.isNotEmpty || selfNames)) await s.node!.rename(s, name);
     } else if (choice == 'kill') {
       final ok = await showDialog<bool>(
         context: context,
@@ -406,7 +411,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name (optional)', isDense: true)),
+              child: TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name (optional, it can name itself)', isDense: true)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

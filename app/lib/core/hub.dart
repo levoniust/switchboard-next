@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../skins/chrome.dart';
 import 'api.dart';
+import 'board.dart';
 import 'cache.dart';
 import 'identity.dart';
 import 'network.dart';
@@ -256,6 +257,9 @@ class NodeLink extends ChangeNotifier {
   bool vigil = false;
   List<String> features = [];
 
+  /// Jobs by chat pane (Goblin 0.8.0 `board2`).
+  Map<String, Board> boards = {};
+
   /// Goblin client API major version (0 = a node from before the contract was written down) and node version.
   int apiVersion = 0;
   String version = '';
@@ -454,6 +458,12 @@ class NodeLink extends ChangeNotifier {
         models = m.map((j) => ModelServerInfo.fromJson((j as Map).cast<String, dynamic>())).toList();
       } catch (_) {}
     }
+    if (has('board2')) {
+      try {
+        final l = await api!.get('/api/boards') as List;
+        boards = {for (final j in l) (j as Map)['pane'] as String: ?Board.fromJson(j.cast<String, dynamic>())};
+      } catch (_) {}
+    }
     if (has('alerts')) {
       try {
         final a = await api!.get('/api/alerts') as List;
@@ -492,6 +502,10 @@ class NodeLink extends ChangeNotifier {
         break;
       case 'speedtest':
         _speedTest(m).ignore();
+        break;
+      case 'board': // a job has news
+        final pane = m['chat'];
+        if (pane is String) loadBoard(pane).ignore();
         break;
       case 'info': // goblin.yaml changed on that computer: launchers or links may be different
         _launchersLoaded = false;
@@ -551,6 +565,28 @@ class NodeLink extends ChangeNotifier {
     final r = await api!.post('/api/alerts/$id/answer', {'answers': [for (final a in answers) a.toJson()]}) as Map;
     await refresh();
     return '${r['answered']}';
+  }
+
+  Future<void> loadBoard(String pane) async {
+    if (api == null || !has('board2')) return;
+    try {
+      final j = await api!.get('/api/board/${Uri.encodeComponent(pane)}') as Map;
+      boards = {...boards, pane: ?Board.fromJson(j.cast<String, dynamic>())};
+      notifyListeners();
+    } catch (_) {} // no job yet
+  }
+
+  /// Answers a job's question: an option, a note, or both.
+  Future<void> answerBoard(String pane, String question, {String option = '', String note = ''}) async {
+    await api!.post('/api/board/${Uri.encodeComponent(pane)}/answer', {'question': question, 'option': option, 'note': note});
+    await loadBoard(pane);
+  }
+
+  /// Types a message into a chat the way a person would: the text, then Enter a moment later.
+  Future<void> say(Session s, String text) async {
+    await sendKeys(s, text: text.contains('\n') ? '\x1b[200~$text\x1b[201~' : text);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    await sendKeys(s, keys: const ['Enter']);
   }
 
   Future<void> sendKeys(Session s, {List<String> keys = const [], String? text}) =>
@@ -910,6 +946,10 @@ class Fleet extends ChangeNotifier {
     }
     return null;
   }
+
+  /// This chat has the simple job screen: it is the orchestrator, on a Goblin that keeps jobs (0.8.0).
+  bool hasJobView(Session? s) =>
+      s?.node != null && s!.node!.has('board2') && s.node!.launchers.any((l) => l.orchestrator && l.kind == s.kind);
 
   /// Chats the orchestrator started (its workers), on every computer.
   List<Session> workersOf(Session orch) {

@@ -21,6 +21,7 @@ import '../skins/mascot.dart';
 import '../skins/skins.dart';
 import '../widgets/action_bar.dart';
 import '../widgets/extra_keys.dart';
+import '../widgets/job_view.dart';
 import '../widgets/key_catcher.dart';
 import '../widgets/reader_view.dart';
 import '../core/cache.dart';
@@ -70,6 +71,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
   Sink<List<int>>? _decoder;
   bool _connecting = false, _closed = false, _showComposer = false;
   late bool _reader = settings.readerDefault;
+  bool _workChat = false; // the orchestrator: its work chat instead of the simple job screen
   Timer? _retry;
   String? _pane;
   DateTime _lastWarn = DateTime(2000);
@@ -278,6 +280,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
   void _submit({bool enter = true}) {
     final text = composer.text;
     if (text.isEmpty && !enter) return;
+    if (text.trim().isEmpty && _jobView) return; // nothing to say; Enter would go to a chat you don't see
     if (text.isNotEmpty) _send(text.contains('\n') ? '\x1b[200~$text\x1b[201~' : text);
     if (enter) {
       if (text.isEmpty) {
@@ -288,7 +291,11 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
     }
     composer.clear();
     _lastComposer = '';
+    // the progress is what you want to see next, not the keyboard
+    if (_jobView && (Platform.isAndroid || Platform.isIOS)) composerFocus.unfocus();
   }
+
+  bool get _jobView => !_workChat && hub.hasJobView(session);
 
   /// Physical keyboard in the Reader's input line: while it is empty, Esc / arrows / Tab / Ctrl+C go to the chat
   /// (interrupt Claude, move through a menu); with text in it they edit the text as usual.
@@ -410,6 +417,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
           hub.setFocus(s);
         }
         final online = _ws != null;
+        final job = _jobView;
         // the computer is connected but no longer lists this chat: its program ended (or it was closed elsewhere)
         final ended = s == null && hub.node(widget.nodeId)?.link == LinkState.online;
         return Scaffold(
@@ -445,13 +453,19 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
               ],
             ),
             actions: [
-              IconButton(
+              if (hub.hasJobView(s))
+                IconButton(
+                  tooltip: job ? 'Open the work chat' : 'Back to the progress',
+                  icon: Icon(job ? Icons.chat_outlined : Icons.donut_large),
+                  onPressed: () => setState(() => _workChat = !_workChat),
+                ),
+              if (!job) IconButton(
                 tooltip: _reader ? 'Switch to the raw terminal' : 'Switch to Reader',
                 icon: Icon(_reader ? Icons.terminal : Icons.article_outlined),
                 onPressed: () => _setView(!_reader),
               ),
-              IconButton(tooltip: 'Commands', icon: const Icon(Icons.bolt), onPressed: _palette),
-              if (!_reader)
+              if (!job) IconButton(tooltip: 'Commands', icon: const Icon(Icons.bolt), onPressed: _palette),
+              if (!_reader && !job)
                 IconButton(
                   tooltip: 'Input line',
                   icon: Icon(_showComposer ? Icons.keyboard_hide : Icons.edit_note),
@@ -537,7 +551,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
                     ),
                   ),
                 if (s?.pending != null) _questionArea(skin, s!),
-                if (_reader && _alt && s?.kind == 'shell') // Claude Code itself draws on the alternate screen
+                if (!job && _reader && _alt && s?.kind == 'shell') // Claude Code itself draws on the alternate screen
                   Material(
                     color: skin.surface,
                     child: ListTile(
@@ -547,10 +561,23 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
                       trailing: TextButton(onPressed: () => _setView(false), child: const Text('Terminal view')),
                     ),
                   ),
-                Expanded(child: _reader ? _readerBody(skin) : _terminalBody(skin)),
-                if (_reader || _showComposer) _inputBar(skin),
-                if (!_reader) KeyCatcher(focusNode: catcherFocus, mods: mods, onKey: _send),
-                if (settings.extraKeys) ExtraKeys(skin: skin, mods: mods, onKey: _key, online: online),
+                Expanded(
+                  child: job
+                      ? JobView(
+                          chat: s!,
+                          board: s.node!.boards[s.pane],
+                          skin: skin,
+                          onAsk: composerFocus.requestFocus,
+                          onWorkChat: () => setState(() => _workChat = true),
+                        )
+                      : _reader
+                          ? _readerBody(skin)
+                          : _terminalBody(skin),
+                ),
+                if (job) SafeArea(top: false, child: _inputBar(skin, hint: 'Tell the Orchestrator…')),
+                if (!job && (_reader || _showComposer)) _inputBar(skin),
+                if (!job && !_reader) KeyCatcher(focusNode: catcherFocus, mods: mods, onKey: _send),
+                if (!job && settings.extraKeys) ExtraKeys(skin: skin, mods: mods, onKey: _key, online: online),
               ],
             ),
           ),
@@ -673,7 +700,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
     );
   }
 
-  Widget _inputBar(Skin skin) {
+  Widget _inputBar(Skin skin, {String? hint}) {
     return Container(
       color: skin.surface,
       padding: const EdgeInsets.fromLTRB(8, 6, 4, 4),
@@ -694,13 +721,13 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
               style: TextStyle(color: skin.fg, fontSize: 15),
               decoration: InputDecoration(
                 isDense: true,
-                hintText: 'Message · Enter sends · arrows below go to the chat',
+                hintText: hint ?? 'Message · Enter sends · arrows below go to the chat',
                 hintStyle: TextStyle(color: skin.dim, fontSize: 13),
                 border: const OutlineInputBorder(),
               ),
             ),
           ),
-          IconButton(tooltip: 'Type without Enter', icon: const Icon(Icons.keyboard_tab), onPressed: () => _submit(enter: false)),
+          if (hint == null) IconButton(tooltip: 'Type without Enter', icon: const Icon(Icons.keyboard_tab), onPressed: () => _submit(enter: false)),
           IconButton.filled(tooltip: 'Send', icon: const Icon(Icons.send), onPressed: _submit),
         ],
       ),
