@@ -42,6 +42,17 @@ class PendingReq {
         at = (j['at'] as num?)?.toInt() ?? 0;
 }
 
+/// The line to type on a new computer (POST /api/computers/invite, Goblin 0.10.0 `add_computer`).
+class AddLine {
+  final String code, windows, linux;
+  final DateTime expires;
+  AddLine.fromJson(Map<String, dynamic> j)
+      : code = j['code'] as String? ?? '',
+        windows = j['windows'] as String? ?? '',
+        linux = j['linux'] as String? ?? '',
+        expires = DateTime.fromMillisecondsSinceEpoch((j['expires'] as num?)?.toInt() ?? 0);
+}
+
 /// A member from the log.
 class Member {
   final String id, kind, name, pub, pin, by;

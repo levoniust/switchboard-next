@@ -5,6 +5,7 @@ import '../core/network.dart';
 import '../main.dart';
 import '../skins/chrome.dart';
 import '../skins/skins.dart';
+import 'add_computer.dart';
 import 'pair_screen.dart';
 
 String _ago(int ms) {
@@ -64,11 +65,15 @@ class NetworkPanel extends StatelessWidget {
       ),
       for (final h in hosts) _HostTile(h: h, skin: skin),
       ListTile(
-        leading: const Icon(Icons.add_to_queue),
+        leading: Icon(Icons.add_to_queue, color: hub.adder == null ? skin.dim : skin.accent),
         title: Text('Add a computer', style: TextStyle(color: skin.fg)),
-        subtitle: Text('Install goblin on it. On the same network it asks to join by itself; otherwise run '
-            '`goblin join ADDRESS` there. Approve it here with the check code it shows.',
+        subtitle: Text(
+            hub.adder == null
+                ? 'Install goblin on it. On the same network it asks to join by itself; otherwise run '
+                    '`goblin join ADDRESS` there. Approve it here with the check code it shows.'
+                : 'One line to type on it, from any network: Windows or Linux',
             style: TextStyle(color: skin.dim, fontSize: 12)),
+        onTap: hub.adder == null ? null : () => showAddComputer(context),
       ),
       _sub(skin, 'Devices'),
       for (final c in net.clients())

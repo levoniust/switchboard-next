@@ -810,6 +810,20 @@ class Fleet extends ChangeNotifier {
     }
   }
 
+  /// The computer that can make a setup line for a new one (goblin.yaml `add_computer`, normally just one).
+  NodeLink? get adder {
+    for (final n in nodes) {
+      if (n.link == LinkState.online && n.has('add_computer')) return n;
+    }
+    return null;
+  }
+
+  Future<AddLine> addComputer() async {
+    final n = adder;
+    if (n == null) throw ApiException(0, 'The computer that adds new ones is not reachable right now.');
+    return AddLine.fromJson(await n.api!.post('/api/computers/invite') as Map<String, dynamic>);
+  }
+
   /// Approve a waiting host or client: this device signs its add event.
   Future<void> approve(PendingReq p) async {
     final ev = await me!.event(net.net, t: 'add', kind: p.kind, target: p.id, pub: p.pub, name: p.name, pin: p.pin);
