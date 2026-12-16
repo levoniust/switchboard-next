@@ -41,6 +41,11 @@ void main() {
     await t.pump();
     expect(find.text('laptop is in your network.'), findsOneWidget);
     expect(find.textContaining('desktop is in'), findsNothing);
+    expect(find.text(_line.windows), findsNothing); // that line is used up
+    await t.tap(find.text('Add another'));
+    await t.pumpAndSettle();
+    expect(find.text(_line.windows), findsOneWidget);
+    expect(find.textContaining('is in your network'), findsNothing);
   });
 
   testWidgets('a failure says why and can be tried again', (t) async {

@@ -28,7 +28,7 @@ class AddComputer extends StatefulWidget {
 class _AddComputerState extends State<AddComputer> {
   AddLine? line;
   String? error;
-  late final Set<String> before = _hosts();
+  late Set<String> before = _hosts();
 
   Set<String> _hosts() => {for (final h in widget.fleet.net.hostList()) h.id};
 
@@ -36,6 +36,11 @@ class _AddComputerState extends State<AddComputer> {
   void initState() {
     super.initState();
     before;
+    _ask();
+  }
+
+  void _another() {
+    before = _hosts();
     _ask();
   }
 
@@ -63,7 +68,7 @@ class _AddComputerState extends State<AddComputer> {
         final waiting = widget.fleet.net.pending.any((p) => p.kind == 'host');
         final l = line;
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + MediaQuery.viewPaddingOf(context).bottom),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
               Expanded(child: Text('Add a computer', style: TextStyle(color: skin.fg, fontSize: 20, fontWeight: FontWeight.w700))),
@@ -83,7 +88,12 @@ class _AddComputerState extends State<AddComputer> {
               Text(error!, style: TextStyle(color: skin.danger)),
               const SizedBox(height: 8),
               Align(alignment: Alignment.centerLeft, child: OutlinedButton(onPressed: _ask, child: const Text('Try again'))),
-            ] else if (l == null)
+            ] else if (added.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(icon: const Icon(Icons.add), label: const Text('Add another'), onPressed: _another),
+              )
+            else if (l == null)
               const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
             else ...[
               Text('On the new computer, type one line. It installs Goblin and asks to join; you approve it here.', style: dim),
@@ -119,7 +129,9 @@ class _AddComputerState extends State<AddComputer> {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: SelectableText(text, style: TextStyle(color: skin.fg, fontFamily: 'JetBrainsMono', fontSize: 15, height: 1.4)),
+                  child: SelectableText(text, style: TextStyle(color: skin.fg, fontFamily: 'JetBrainsMono', fontSize: 15, height: 1.4,
+                          // typed by hand: no joined signs for :// and the like
+                          fontFeatures: const [FontFeature.disable('liga'), FontFeature.disable('calt')])),
                 ),
               ),
               IconButton(
