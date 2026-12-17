@@ -830,6 +830,19 @@ class Fleet extends ChangeNotifier {
   Iterable<NodeLink> get _rankers => nodes.where((n) => n.link == LinkState.online && n.has('ranking'));
   bool get hasRanking => _rankers.isNotEmpty;
 
+  /// The automatic model tests: the computer that runs them, and their buttons. null = there are none.
+  NodeLink? get _tester => nodes.where((n) => n.api != null && n.link == LinkState.online && n.has('model_tests')).firstOrNull;
+  Future<ModelTests?> modelTests() async {
+    final n = _tester;
+    return n == null ? null : ModelTests.fromJson(await n.api!.get('/api/ranking/tests') as Map<String, dynamic>);
+  }
+
+  Future<void> pressTests({bool? paused, String? again}) async {
+    final n = _tester;
+    if (n == null) throw ApiException(0, 'The computer that runs the tests is not reachable right now.');
+    await n.api!.post('/api/ranking/tests', paused != null ? {'paused': paused} : {'again': again});
+  }
+
   /// The newest ranking on the network.
   Future<Ranking> ranking() async {
     if (!hasRanking) throw ApiException(0, 'No computer with a model ranking is reachable right now.');

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/ranking.dart';
@@ -8,8 +10,10 @@ import '../skins/skins.dart';
 /// Settings → Model ranking: which model does best on the same test jobs, on which computer. Best first.
 class RankingScreen extends StatefulWidget {
   final Future<Ranking> Function()? load; // defaults to the network; tests pass their own
+  final Future<ModelTests?> Function()? tests;
+  final Future<void> Function({bool? paused, String? again})? press;
   final Skin? skin;
-  const RankingScreen({super.key, this.load, this.skin});
+  const RankingScreen({super.key, this.load, this.tests, this.press, this.skin});
 
   @override
   State<RankingScreen> createState() => _RankingScreenState();
@@ -19,15 +23,50 @@ class _RankingScreenState extends State<RankingScreen> {
   Ranking? _r;
   String? _error;
   bool _busy = false;
+  ModelTests? _t;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) => _look());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// What the tests do, again and again while the page is open; a finished job also brings new ratings.
+  Future<void> _look() async {
+    try {
+      final t = await (widget.tests ?? hub.modelTests)();
+      if (!mounted) return;
+      int done(ModelTests? x) => x?.items.fold<int>(0, (s, i) => s + i.done) ?? 0;
+      final more = _t != null && done(t) != done(_t);
+      setState(() => _t = t);
+      if (more && !_busy) await _load();
+    } catch (_) {
+      // keeps what it showed; the ranking's own message says when the computer is away
+    }
+  }
+
+  Future<void> _press({bool? paused, String? again}) async {
+    final bar = ScaffoldMessenger.of(context);
+    try {
+      await (widget.press ?? hub.pressTests)(paused: paused, again: again);
+      if (again != null) bar.showSnackBar(const SnackBar(content: Text('It is tested again when its computer is free.')));
+    } catch (e) {
+      bar.showSnackBar(SnackBar(content: Text('$e')));
+    }
+    await _look();
   }
 
   Future<void> _load() async {
     setState(() => _busy = true);
+    unawaited(_look());
     try {
       final r = await (widget.load ?? hub.ranking)();
       if (mounted) {
@@ -77,7 +116,9 @@ class _RankingScreenState extends State<RankingScreen> {
                           style: dim,
                         ),
                       ),
-                      for (final (i, m) in r.current.indexed) _ModelCard(m: m, place: i + 1, all: r, skin: skin),
+                      if (_t != null) _TestsCard(t: _t!, skin: skin, press: _press),
+                      for (final (i, m) in r.current.indexed)
+                        _ModelCard(key: ValueKey(m.id), m: m, place: i + 1, all: r, skin: skin, again: _t?.of(m.id)?.state == 'done' ? () => _press(again: m.id) : null),
                       if (r.earlier.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
@@ -97,12 +138,61 @@ class _RankingScreenState extends State<RankingScreen> {
 
 String _day(DateTime t) => '${t.year}-${'${t.month}'.padLeft(2, '0')}-${'${t.day}'.padLeft(2, '0')}';
 
+/// The automatic tests: what happens now, what still waits and why, and the buttons.
+class _TestsCard extends StatelessWidget {
+  final ModelTests t;
+  final Skin skin;
+  final Future<void> Function({bool? paused, String? again}) press;
+  const _TestsCard({required this.t, required this.skin, required this.press});
+
+  @override
+  Widget build(BuildContext context) {
+    final small = TextStyle(color: skin.dim, fontSize: 13);
+    final bad = !t.running || t.problem.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: SkinPanel(
+        skin: skin,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text('Automatic tests', style: TextStyle(color: skin.fg, fontWeight: FontWeight.w700, fontSize: 16))),
+            Switch(value: !t.paused, onChanged: (on) => press(paused: !on)),
+          ]),
+          Text(t.line, style: TextStyle(color: bad ? skin.danger : skin.fg, fontSize: 13)),
+          for (final i in t.open) ...[
+            const SizedBox(height: 10),
+            Wrap(alignment: WrapAlignment.spaceBetween, spacing: 8, children: [
+              Text('${i.model} · ${i.pc}', style: TextStyle(color: skin.fg, fontSize: 13)),
+              Text(
+                switch (i.state) {
+                  'problem' => 'could not be tested',
+                  'testing' => 'testing, ${i.done} of ${i.total} done',
+                  'skipped' => 'left out',
+                  _ => '${i.done} of ${i.total} done',
+                },
+                style: TextStyle(color: i.state == 'problem' ? skin.danger : skin.dim, fontSize: 13),
+              ),
+            ]),
+            if (i.note.isNotEmpty) Text(i.note, style: small),
+            if (i.state == 'problem' || i.state == 'skipped')
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(onPressed: () => press(again: i.id), child: Text('Test again', style: TextStyle(color: skin.accent))),
+              ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
 class _ModelCard extends StatefulWidget {
   final RankedModel m;
   final int? place;
   final Ranking all;
   final Skin skin;
-  const _ModelCard({required this.m, this.place, required this.all, required this.skin});
+  final VoidCallback? again;
+  const _ModelCard({super.key, required this.m, this.place, required this.all, required this.skin, this.again});
 
   @override
   State<_ModelCard> createState() => _ModelCardState();
@@ -164,6 +254,11 @@ class _ModelCardState extends State<_ModelCard> {
                       ]),
                     ),
                   ]),
+                ),
+              if (widget.again != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(onPressed: widget.again, child: Text('Test again', style: TextStyle(color: skin.accent))),
                 ),
             ],
           ]),
