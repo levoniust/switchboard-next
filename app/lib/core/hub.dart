@@ -10,6 +10,7 @@ import 'board.dart';
 import 'cache.dart';
 import 'identity.dart';
 import 'network.dart';
+import 'ranking.dart';
 
 class Session {
   final String id, name, pane, cwd, kind, status, last;
@@ -822,6 +823,26 @@ class Fleet extends ChangeNotifier {
     final n = adder;
     if (n == null) throw ApiException(0, 'The computer that adds new ones is not reachable right now.');
     return AddLine.fromJson(await n.api!.post('/api/computers/invite') as Map<String, dynamic>);
+  }
+
+  /// Computers that have a model ranking (goblin feature `ranking`, normally just one).
+  Iterable<NodeLink> get _rankers => nodes.where((n) => n.link == LinkState.online && n.has('ranking'));
+  bool get hasRanking => _rankers.isNotEmpty;
+
+  /// The newest ranking on the network.
+  Future<Ranking> ranking() async {
+    if (!hasRanking) throw ApiException(0, 'No computer with a model ranking is reachable right now.');
+    Ranking? best;
+    Object? why;
+    for (final n in _rankers.toList()) {
+      try {
+        final r = Ranking.fromJson(await n.api!.get('/api/ranking') as Map<String, dynamic>);
+        if (best == null || r.updated.isAfter(best.updated)) best = r;
+      } catch (e) {
+        why = e;
+      }
+    }
+    return best ?? (throw why!);
   }
 
   /// Approve a waiting host or client: this device signs its add event.

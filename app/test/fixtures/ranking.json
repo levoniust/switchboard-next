@@ -1,0 +1,264 @@
+{
+ "v": 1,
+ "updated": 1797523927279,
+ "preliminary": true,
+ "models": [
+  {
+   "id": "opus55-claudecode-cloud",
+   "setup": "",
+   "kind": "comparison",
+   "model": "Claude Opus 5.5",
+   "program": "Claude Code",
+   "pc": "Cloud",
+   "rating": 1582,
+   "low": 964,
+   "high": 2201,
+   "passed": 5,
+   "tries": 5,
+   "tokens_per_second": 101,
+   "tested": 1797452319226,
+   "tasks": [
+    {
+     "task": "Shop total (easy fix)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 0.2
+    },
+    {
+     "task": "Outage report (messy logs)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 0.6
+    },
+    {
+     "task": "Cron times (program from rules)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 1.0
+    },
+    {
+     "task": "Broken data store (hidden bugs)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 0.9
+    },
+    {
+     "task": "Full sheet (hard puzzle)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 32.7
+    }
+   ]
+  },
+  {
+   "id": "qwen4-opencode12k-powerhouse",
+   "setup": "",
+   "kind": "",
+   "model": "Qwen4 35B-A3B",
+   "program": "OpenCode",
+   "pc": "Powerhouse",
+   "rating": 1303,
+   "low": 1137,
+   "high": 1470,
+   "passed": 12,
+   "tries": 15,
+   "tokens_per_second": 98,
+   "tested": 1797452000285,
+   "tasks": [
+    {
+     "task": "Shop total (easy fix)",
+     "passed": 3,
+     "tries": 3,
+     "minutes": 0.8
+    },
+    {
+     "task": "Outage report (messy logs)",
+     "passed": 3,
+     "tries": 3,
+     "minutes": 2.5
+    },
+    {
+     "task": "Cron times (program from rules)",
+     "passed": 3,
+     "tries": 3,
+     "minutes": 10.2
+    },
+    {
+     "task": "Broken data store (hidden bugs)",
+     "passed": 3,
+     "tries": 3,
+     "minutes": 9.8
+    },
+    {
+     "task": "Full sheet (hard puzzle)",
+     "passed": 0,
+     "tries": 3,
+     "minutes": 44.2
+    }
+   ]
+  },
+  {
+   "id": "qwen4-opencode64k-powerhouse",
+   "setup": "64,000-token replies, no thinking limit",
+   "kind": "old",
+   "model": "Qwen4 35B-A3B",
+   "program": "OpenCode",
+   "pc": "Powerhouse",
+   "rating": 1035,
+   "low": 818,
+   "high": 1252,
+   "passed": 3,
+   "tries": 5,
+   "tokens_per_second": 114,
+   "tested": 1797430089270,
+   "tasks": [
+    {
+     "task": "Shop total (easy fix)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 0.7
+    },
+    {
+     "task": "Outage report (messy logs)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 5.3
+    },
+    {
+     "task": "Cron times (program from rules)",
+     "passed": 0,
+     "tries": 1,
+     "minutes": 9.0
+    },
+    {
+     "task": "Broken data store (hidden bugs)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 18.5
+    },
+    {
+     "task": "Full sheet (hard puzzle)",
+     "passed": 0,
+     "tries": 1,
+     "minutes": 45.0
+    }
+   ]
+  },
+  {
+   "id": "qwen4-opencode-powerhouse",
+   "setup": "before the thinking limit",
+   "kind": "old",
+   "model": "Qwen4 35B-A3B",
+   "program": "OpenCode",
+   "pc": "Powerhouse",
+   "rating": 860,
+   "low": 640,
+   "high": 1080,
+   "passed": 2,
+   "tries": 5,
+   "tokens_per_second": 114,
+   "tested": 1797403565353,
+   "tasks": [
+    {
+     "task": "Shop total (easy fix)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 0.8
+    },
+    {
+     "task": "Outage report (messy logs)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 5.9
+    },
+    {
+     "task": "Cron times (program from rules)",
+     "passed": 0,
+     "tries": 1,
+     "minutes": 4.5
+    },
+    {
+     "task": "Broken data store (hidden bugs)",
+     "passed": 0,
+     "tries": 1,
+     "minutes": 4.5
+    },
+    {
+     "task": "Full sheet (hard puzzle)",
+     "passed": 0,
+     "tries": 1,
+     "minutes": 39.5
+    }
+   ]
+  },
+  {
+   "id": "gptoss20b-pi-surface",
+   "setup": "",
+   "kind": "",
+   "model": "gpt-oss-20b",
+   "program": "Pi",
+   "pc": "Surface",
+   "rating": 665,
+   "low": 386,
+   "high": 944,
+   "passed": 1,
+   "tries": 5,
+   "tokens_per_second": 5,
+   "tested": 1797495420502,
+   "tasks": [
+    {
+     "task": "Shop total (easy fix)",
+     "passed": 1,
+     "tries": 1,
+     "minutes": 1.3
+    },
+    {
+     "task": "Outage report (messy logs)",
+     "passed": 0,
+     "tries": 1,
+     "minutes": 16.9
+    },
+    {
+     "task": "Cron times (program from rules)",
+     "passed": 0,
+     "tries": 1,
+     "minutes": 20.0
+    },
+    {
+     "task": "Broken data store (hidden bugs)",
+     "passed": 0,
+     "tries": 1,
+     "minutes": 30.0
+    },
+    {
+     "task": "Full sheet (hard puzzle)",
+     "passed": 0,
+     "tries": 1,
+     "minutes": 45.0
+    }
+   ]
+  }
+ ],
+ "tasks": [
+  {
+   "task": "Shop total (easy fix)",
+   "rating": 492
+  },
+  {
+   "task": "Outage report (messy logs)",
+   "rating": 760
+  },
+  {
+   "task": "Cron times (program from rules)",
+   "rating": 1070
+  },
+  {
+   "task": "Broken data store (hidden bugs)",
+   "rating": 928
+  },
+  {
+   "task": "Full sheet (hard puzzle)",
+   "rating": 1500
+  }
+ ]
+}

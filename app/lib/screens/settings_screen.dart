@@ -11,6 +11,7 @@ import '../main.dart';
 import '../skins/chrome.dart';
 import '../skins/skins.dart';
 import 'network_panel.dart';
+import 'ranking_screen.dart';
 import 'skin_gallery_screen.dart';
 
 /// The real version from the built bundle, so About can never drift behind the APK again.
@@ -94,6 +95,15 @@ class SettingsScreen extends StatelessWidget {
             ),
           _section(skin, 'Network'),
           const NetworkPanel(),
+          _section(skin, 'Models'),
+          ListTile(
+            enabled: hub.hasRanking,
+            leading: Icon(Icons.leaderboard_outlined, color: hub.hasRanking ? skin.accent : skin.dim),
+            title: Text('Model ranking', style: TextStyle(color: hub.hasRanking ? skin.fg : skin.dim)),
+            subtitle: Text(hub.hasRanking ? 'Which model does best on the same test jobs, on which computer' : 'The computer that keeps the ranking is not reachable right now.',
+                style: TextStyle(color: skin.dim, fontSize: 12)),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RankingScreen())),
+          ),
           _section(skin, 'Notifications'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
