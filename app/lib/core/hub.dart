@@ -341,6 +341,7 @@ class NodeLink extends ChangeNotifier {
     _ws?.close(); // never keep two event sockets
     _ws = null;
     link = LinkState.connecting;
+    _launchersLoaded = false; // it may come back as another version: read its features again
     notifyListeners();
     try {
       api!.activeHost = null;
