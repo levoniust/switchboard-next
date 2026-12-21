@@ -7,7 +7,7 @@ import '../core/hub.dart';
 import '../main.dart';
 import '../skins/skins.dart';
 
-/// The Orchestrator's simple screen (2.2.0): one card that says how far, what now, what is left and
+/// The Overlord's simple screen (2.2.0): one card that says how far, what now, what is left and
 /// what is new; questions above it, problems and the end report below it. Steps, helpers, all news and the work chat
 /// are one tap away under "Show details".
 class JobView extends StatefulWidget {
@@ -181,7 +181,7 @@ class _JobViewState extends State<JobView> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Stop the job?'),
-        content: const Text('The Orchestrator stops its helpers and tells you what is done and what is not.'),
+        content: const Text('The Overlord stops its helpers and tells you what is done and what is not.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep going')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Stop the job')),
@@ -199,7 +199,7 @@ class _JobViewState extends State<JobView> {
         await Future<void>.delayed(const Duration(milliseconds: 900));
       }
       await n.say(widget.chat, 'Stop this job now. Stop your helpers, undo nothing, then run goblin-agent finish with what is done and what is not.');
-      toast('Asked the Orchestrator to stop');
+      toast('Asked the Overlord to stop');
     } catch (e) {
       toast('Not sent: $e');
     }

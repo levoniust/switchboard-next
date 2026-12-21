@@ -1011,7 +1011,7 @@ class Fleet extends ChangeNotifier {
     final o = orchestrator;
     if (o == null) return null;
     final (node, l) = o;
-    final id = await node.newSession(l.kind, '', 'Goblin');
+    final id = await node.newSession(l.kind, '', 'Overlord');
     for (var i = 0; i < 12; i++) {
       final s = node.sessionById(id);
       if (s != null) return s;

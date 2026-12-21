@@ -574,7 +574,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
                           ? _readerBody(skin)
                           : _terminalBody(skin),
                 ),
-                if (job) SafeArea(top: false, child: _inputBar(skin, hint: 'Tell the Orchestrator…')),
+                if (job) SafeArea(top: false, child: _inputBar(skin, hint: 'Tell the Overlord…')),
                 if (!job && (_reader || _showComposer)) _inputBar(skin),
                 if (!job && !_reader) KeyCatcher(focusNode: catcherFocus, mods: mods, onKey: _send),
                 if (!job && settings.extraKeys) ExtraKeys(skin: skin, mods: mods, onKey: _key, online: online),
